@@ -1,0 +1,1 @@
+﻿{"$schema":"https://opencode.ai/config.json","model":"ollama/packcad-gpt:20b","providers":{"ollama":{"settings":{"baseURL":"http://127.0.0.1:11434/v1"},"models":{"packcad-gpt:20b":{"name":"PackCAD GPT 20B"}}}}}

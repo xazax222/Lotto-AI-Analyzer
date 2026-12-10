@@ -1,0 +1,90 @@
+# Lotto AI Analyzer 1.0
+
+Lokalne laboratorium statystyczne Lotto / dawnego Dużego Lotka (6 z 49). Program nie zawiera funkcji zawierania zakładów, nie korzysta z płatnych API ani nie wymaga Ollamy. Modele obliczane są na CPU. Wersja podstawowa używa NumPy i SciPy; dodatkowe modele ML są opcjonalne.
+
+## Windows (najprościej)
+
+1. Rozpakuj cały katalog ZIP, np. do `C:\Projects\LottoAI`.
+2. Zainstaluj Python 3.11–3.13 (jeśli nie masz). W instalatorze zaznacz dodanie Pythona do PATH.
+3. Uruchom `START-WINDOWS.bat`. Przy pierwszym uruchomieniu skrypt tworzy `.venv` i instaluje NumPy oraz SciPy. Potrzebny jest Internet.
+4. Aplikacja otworzy się w przeglądarce pod `http://127.0.0.1:8765`. Jeśli nie, wpisz adres ręcznie. Okno terminala musi pozostać otwarte.
+5. Kliknij **Pobierz / zaktualizuj archiwum**. Po pobraniu wybierz **Modele i testy → Uruchom test**.
+6. Zakończenie: Ctrl+C w terminalu (lub zamknięcie terminala).
+
+Alternatywnie w PowerShell, po rozpakowaniu:
+
+```powershell
+cd C:\Projects\LottoAI
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
+```
+
+Nie trzeba aktywować środowiska wirtualnego, więc skrypt nie wymaga zmiany polityki wykonywania skryptów PowerShell.
+
+## Linux (Mint / Bazzite)
+
+W terminalu przejdź do katalogu projektu i uruchom `bash START-LINUX.sh`. Potrzebujesz Pythona 3.11–3.13 z modułem `venv`. W Mint, jeśli brakuje `venv`, doinstaluj `python3-venv`. Na Bazzite można użyć istniejącego Pythona lub środowiska Distrobox; nie ma potrzeby modyfikować niezmiennej warstwy systemowej. Start na tych dystrybucjach nie został sprawdzony fizycznie. Port można zmienić: `bash START-LINUX.sh --port 8766`.
+
+## Dane
+
+- Źródło: https://www.mbnet.com.pl/bazy-losowan (niezależny serwis, licencja CC0).
+- TXT: https://www.mbnet.com.pl/dl.txt
+- CSV: https://www.mbnet.com.pl/bazy/lotto.csv
+- Według wykazu MBNet 10.12.2026 baza zawierała 7 441 losowań od 27.01.1957 do 08.12.2026. Aplikacja pobiera aktualny stan, a nie stały zrzut z grudnia 2026.
+- Oficjalne wyniki: https://www.lotto.pl/ ; oficjalne API: https://developers.lotto.pl/ (wymaga uzyskania klucza).
+- W tym wydaniu nie ma wbudowanej bazy rzeczywistych losowań. Jeśli pobieranie w aplikacji nie działa, otwórz URL TXT w przeglądarce, zapisz plik i wybierz **Import TXT / CSV**. Można też pobrać go w PowerShell: `Invoke-WebRequest https://www.mbnet.com.pl/dl.txt -OutFile lotto.txt`.
+- Aplikacja sprawdza poprawność dat, unikatowość numerów losowań i 6 różnych liczb 1–49; dla automatycznego pobrania sprawdza również kompletność numeracji od pierwszego losowania. Weryfikacja formatu nie dowodzi autentyczności danych. Porównuj z oficjalnym archiwum.
+- Baza zapisywana w `data/lotto.csv` i `data/source.json`; ponowne pobranie zastępuje ją pełnym aktualnym archiwum. Import ręczny również zastępuje bazę, więc przed nim użyj eksportu CSV, jeśli chcesz zachować kopię. Dane demonstracyjne pozostają wyłącznie w pamięci i nie zastępują zapisanej bazy.
+- Po zmianie danych poprzedni wynik analizy jest czyszczony. Eksport raportu JSON zapisuje statystyki, wynik testu, zakresy, ziarno i SHA-256 bazy. Raport nie jest automatycznie zapisywany po zamknięciu programu.
+
+## Funkcje
+
+- Częstotliwości 1–49: cała historia, 10/50/100/200/500 ostatnich losowań; odchylenia, odstępy; najczęstsze pary; roczne częstości; parzystość i liczba powtórzeń względem poprzedniego losowania.
+- Modele podstawowe: losowy (kontrola), Bayes (wygładzona częstość całej historii), częstość 50 i 200, trend 50/200, zależności między kolejnymi losowaniami, model czasu od ostatniego wystąpienia.
+- Modele opcjonalne: Random Forest, XGBoost, LSTM. Uczą się na wcześniejszych losowaniach, nie na przyszłych. RF/XGB wykorzystują 10 cech liczby; LSTM analizuje 12 ostatnich wektorów losowań. Modele ML są ponownie trenowane co 250 losowań na maksymalnie 2500 wcześniejszych obserwacjach (po okresie rozgrzewki).
+- Chronologiczna walidacja i test kroczący (domyślnie po 500 losowań), dokładny rozkład hipergeometryczny, Monte Carlo 10 000 prób. Ranking modelu wybierany na walidacji, niezależny blok testowy służy wyłącznie do oceny.
+- Eksperymentalne typowanie sześciu liczb o najwyższej ocenie wybranego modelu. To NIE jest estymacja prawdopodobieństwa konkretnej kombinacji. Jeżeli nie ma dowodów na odchylenie od losowości, nie ma podstaw traktowania tego zestawu jako lepszego od losowego.
+
+## Dodatkowe modele ML
+
+Po pierwszym uruchomieniu, zamknij aplikację i uruchom `INSTALL-ML-WINDOWS.bat` albo:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-ml.txt
+```
+
+LSTM wymaga dodatkowo PyTorch. Zalecana wersja CPU (nie wymaga karty NVIDIA):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+Linux: zamień ścieżkę interpretera na `.venv/bin/python`. Pakiety opcjonalne mogą zajmować więcej miejsca; nie instalują się automatycznie. Jeśli biblioteki nie ma lub model zwróci błąd, aplikacja raportuje błąd i kontynuuje analizę pozostałych modeli. Włącz modele dodatkowe w zakładce **Modele i testy**. Przy domyślnych blokach 500+500 ML zwykle trwa dłużej niż statystyka; zależy od CPU.
+
+## Interpretacja wyników
+
+- Średnia trafień pod hipotezą uczciwych niezależnych losowań: `36/49 = 0,7346938776`.
+- Szansa pojedynczej ustalonej kombinacji: `1/13 983 816`.
+- Wybrany model otrzyma etykietę „wstępny sygnał”, tylko jeśli średnia walidacji i testu przekraczają 36/49 oraz jednostronne p testu jest mniejsze niż 0,05. To próg eksploracyjny, nie dowód realnej przewagi. Nawet przy losowych danych mogą pojawiać się takie sygnały, zwłaszcza gdy powtarza się testy lub zmienia ustawienia. W raporcie p dla pozostałych modeli ma wyłącznie charakter opisowy. Przed wnioskiem o przewadze trzeba zaplanować osobny, przyszły test, którego wyników nie używano do wyboru ustawień.
+- Zależności i pary są analizą historyczną. Brak danych o konkretnych maszynach, zestawach kul i zmianach zasad: roczne zestawienia nie pozwalają przypisać ewentualnego odchylenia do mechanizmu fizycznego.
+
+## Testy
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Testy sprawdzają import, rozkład teoretyczny, zgodność chronologii, brak wycieku przyszłości, zachowanie na losowych danych i wykrycie sztucznej tendencyjności. Przycisk **Dane demonstracyjne** generuje 7 441 syntetycznych losowań w pamięci (nie są to dane Lotto). Można też uruchomić `app.py --demo`. Wersja nie zawiera płatnych usług ani połączeń z modelem językowym. Serwer wiąże tylko adres 127.0.0.1, a operacje POST wymagają lokalnego tokenu; nie wystawiaj portu w Internecie.
+
+## Dla lokalnego agenta AI
+
+Kod jest kompletny i nie wymaga generowania przez OpenCode. Jeśli chcesz dalej rozwijać projekt, dołączony `AGENTS.md` zawiera instrukcję dla lokalnego agenta. Uruchom go z katalogu projektu, np.:
+
+```powershell
+opencode.cmd run --standalone --agent build --model ollama/packcad-gpt:20b "Read AGENTS.md and README.md. Run tests and inspect the app. Do not change the statistical null model or fabricate historical results. Report failures before making changes."
+```
+
+## Stan weryfikacji
+
+Zobacz `TEST-REPORT.md`. Program jest dostarczany jako kod źródłowy i skrypt startowy, nie skompilowany EXE. Nie wykonano testu na fizycznym Windowsie ani nie pobrano kompletnego archiwum w środowisku testowym z powodu ograniczeń sieciowych.

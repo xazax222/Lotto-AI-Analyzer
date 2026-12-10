@@ -1,0 +1,9 @@
+# Instrukcje dla lokalnego agenta AI
+
+- Przeczytaj README.md, core.py, app.py, static/* i tests/test_core.py. Program jest gotową wersją 1.0, nie generuj go od zera.
+- Uruchom `python -m unittest discover -s tests -v` w lokalnym venv. Nie zmieniaj oczekiwań testów tylko po to, aby uzyskać zielony wynik.
+- Dane Lotto muszą mieć zweryfikowane źródło. Nie wymyślaj wyników historycznych. Dane syntetyczne oznaczaj jako DEMO.
+- Nie dopuszczaj do wycieku informacji z przyszłości. Wybór modelu i hiperparametrów nie może być oparty na końcowym bloku testowym. Wszelkie dodatkowe eksperymenty oznacz jako eksploracyjne.
+- Porównuj każdy model z uczciwym 6/49, średnia trafień 36/49. Nie obiecuj przewidywania zwycięskich liczb ani zwiększania szans bez niezależnej replikacji.
+- Nie dodawaj integracji zawierania zakładów, automatycznych zakupów, płatnych API ani publikacji danych. Serwer ma pozostać tylko lokalny.
+- Przed zmianą funkcji uzasadnij zakres; po zmianach uruchom testy regresji i uzupełnij dokumentację. Nie usuwaj istniejących danych użytkownika.
