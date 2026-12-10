@@ -74,7 +74,15 @@ def state_view():
 
 
 def download_job():
-    update_status('Pobieranie archiwum MBNet...'); rows,url=core.fetch_archive()
+    update_status('Pobieranie archiwum MBNet...')
+    try:
+        rows,url=core.fetch_archive()
+    except Exception as exc:
+        with LOCK:
+            has_local=bool(STATE['rows']) and (STATE['source'] or {}).get('kind')!='demo'
+        if has_local:
+            raise RuntimeError('Nie można zaktualizować archiwum. Zachowano lokalną bazę; możesz wybrać Uruchom test. '+str(exc)) from exc
+        raise RuntimeError('Brak lokalnego archiwum. Pobierz plik Lotto-public-archive z GitHub Actions i zaimportuj lotto.csv. '+str(exc)) from exc
     with LOCK:
         old=STATE['rows']; src=STATE['source'] or {}
         if old and src.get('kind')=='archive' and rows[-1][0]<old[-1][0]: raise ValueError('Serwer zwrócił starszą bazę; zachowano dotychczasową.')

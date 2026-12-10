@@ -106,3 +106,7 @@ Przykład CLI z rzeczywistym archiwum:
 
 W wersji portable zastąp python app.py przez .\LottoAIAnalyzer.exe. Dla ręcznego źródła zastąp --download przez --archive-file lotto.txt. Wersja standard obsługuje --models ml; full obsługuje --models all. Opcja --demo jest jawnie syntetyczna; dla niej ustaw --validation 50 --holdout 50. Brak danych lub błąd pobierania nie uruchamia DEMO automatycznie. Osobny workflow **Historical Research** próbuje pobrać i przeanalizować rzeczywiste archiwum; nie publikuje surowej bazy, tylko raport. Źródło MBNet jest nieoficjalne; kompletność numeracji nie zastępuje niezależnego porównania z Totalizatorem.
 
+
+## Kopia publicznego archiwum do pracy offline
+
+Workflow Windows Portable najpierw pobiera i waliduje publiczną bazę MBNet (CC0) na runnerze Ubuntu. Publikuje osobny artefakt **Lotto-public-archive** z plikami lotto.csv, source.json oraz ARCHIVE-INFO.txt. Możesz pobrać go nawet przed zakończeniem budowania EXE i zaimportować lotto.csv w dotychczasowej aplikacji. Gotowe paczki GitHub portable zawierają tę samą bazę w katalogu data; test uruchomienia sprawdza jej automatyczne wczytanie bez pobierania. Data ostatniego losowania i SHA-256 są jawne. Nie oznacza to niezależnego potwierdzenia wyników przez Totalizator. Jeżeli MBNet jest niedostępny, aktualizacja może nadal nie działać; istniejąca lokalna baza nie jest usuwana. Nie wyłączaj zabezpieczeń sieciowych ani weryfikacji TLS. Lokalna kompilacja bez GitHub Actions nadal może nie zawierać archiwum.

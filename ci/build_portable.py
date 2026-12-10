@@ -42,7 +42,9 @@ def main():
         "Data and reports are stored in data/ next to the executable.\n"
         "The browser connects to 127.0.0.1:8765. Close the console or press Ctrl+C to stop.\n"
         "Internet is needed only for archive downloads; manual TXT/CSV import works offline.\n"
-        "Experimental research, not a gambling advantage. No real archive is bundled.\n"
+        "Experimental research, not a gambling advantage.\n"
+        "GitHub portable builds include a dated public archive in data/ when successfully validated.\n"
+        "See data/ARCHIVE-INFO.txt for provenance and the last draw; local builds may have no archive.\n"
         "Unsigned build: verify its origin before launching.\n"
         "Standard: RF/XGBoost; Full: RF/XGBoost/LSTM CPU.\n",
         encoding="utf-8")

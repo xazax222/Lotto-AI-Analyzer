@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("exe",type=Path)
     parser.add_argument("--models",choices=["ml","all"],required=True)
+    parser.add_argument("--bundled-archive",action="store_true")
     args = parser.parse_args()
     exe = args.exe.resolve()
     with tempfile.TemporaryDirectory() as folder:
@@ -40,7 +41,10 @@ def main():
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0))
             port=sock.getsockname()[1]
-        proc=subprocess.Popen([str(exe),"--demo","--no-browser","--port",str(port)],cwd=temp,env=env)
+        command=[str(exe),"--no-browser","--port",str(port)]
+        if not args.bundled_archive:
+            command.append("--demo")
+        proc=subprocess.Popen(command,cwd=temp,env=env)
         try:
             base=f"http://127.0.0.1:{port}"
             for _ in range(120):
@@ -52,7 +56,17 @@ def main():
                 except OSError:
                     time.sleep(.5)
             else: raise RuntimeError("Frozen HTTP server did not start")
-            assert state["source"]["kind"]=="demo"
+            if args.bundled_archive:
+                manifest=json.loads((exe.parent/"data"/"source.json").read_text(encoding="utf-8"))
+                assert state["source"]["kind"]=="archive"
+                assert state["source"]["snapshot"]
+                assert state["meta"]["count"]>=1000
+                assert state["meta"]["first"]=="1957-01-27"
+                assert state["meta"]["missing_ids"]==0
+                assert state["meta"]["sha256"]==manifest["sha256"]
+                assert state["has_stats"]
+            else:
+                assert state["source"]["kind"]=="demo"
             for path,marker in [("/","Lotto AI Analyzer"),("/ui.js","updateRun"),("/style.css","--")]:
                 with urllib.request.urlopen(base+path,timeout=10) as r:
                     assert r.status==200
