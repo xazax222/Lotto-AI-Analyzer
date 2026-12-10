@@ -10,6 +10,6 @@ Wersja 1.1.0 w przygotowaniu. Pierwsze CI wersji 1.0 zakończyło się sukcesem:
 - Osobny workflow Historical Research, który próbuje wykonać analizę rzeczywistego archiwum MBNet.
 
 ## Do potwierdzenia
-Wyniki CI 1.1, budowania portable i rzeczywistej analizy wymagają sprawdzenia w Actions. Nie potwierdzono żadnej przewagi na rzeczywistych danych. Niezależne porównanie archiwum z oficjalnym źródłem, prospektywna replikacja i test na fizycznym komputerze użytkownika pozostają otwarte. EXE nie jest podpisany cyfrowo.
+Pierwsze CI 1.1 przeszło wszystkie 13 testów, a workflow Historical Research zakończył się sukcesem. Oba pierwsze buildy portable nie powiodły się z powodu ścieżki static interpretowanej względem katalogu spec. Poprawiono ścieżki na bezwzględne i dodano dwa testy regresji kompilacji. Wynik ponownego CI i kompilacji należy sprawdzić w Actions. Nie potwierdzono żadnej przewagi na rzeczywistych danych. Niezależne porównanie archiwum z oficjalnym źródłem, prospektywna replikacja i test na fizycznym komputerze użytkownika pozostają otwarte. EXE nie jest podpisany cyfrowo.
 
 W początkowym imporcie są śledzone pliki opencode.json, kopia oraz __pycache__; nie usuwano ich, żeby nie nadpisać lokalnego środowiska użytkownika. Nie są elementem budowanego pakietu.

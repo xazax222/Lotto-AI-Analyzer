@@ -6,6 +6,24 @@ import sys
 from pathlib import Path
 
 
+def build_command(root, variant):
+    """Use absolute source paths: PyInstaller resolves datas relative to its spec."""
+    root=Path(root).resolve()
+    for asset in ("app.py","static/index.html","static/style.css","static/ui.js"):
+        if not (root/asset).is_file():
+            raise FileNotFoundError(f"Missing portable build input: {root/asset}")
+    build_dir=root/"build"/variant
+    command=[sys.executable,"-m","PyInstaller","--noconfirm","--clean","--onedir","--console",
+             "--name","LottoAIAnalyzer","--add-data",f"{root/'static'}:static",
+             "--collect-all","xgboost","--copy-metadata","scikit-learn",
+             "--distpath",str(root/"dist"/variant),"--workpath",str(build_dir),
+             "--specpath",str(build_dir)]
+    if variant=="standard":
+        command+=["--exclude-module","torch"]
+    command+=[str(root/"app.py")]
+    return command
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--variant",choices=["standard","full"],required=True)
@@ -13,14 +31,7 @@ def main():
     if sys.platform!="win32" or platform.architecture()[0]!="64bit":
         raise SystemExit("Use 64-bit Windows Python to build a Windows executable.")
     root=Path(__file__).resolve().parents[1]
-    command=[sys.executable,"-m","PyInstaller","--noconfirm","--clean","--onedir","--console",
-             "--name","LottoAIAnalyzer","--add-data","static:static",
-             "--collect-all","xgboost","--copy-metadata","scikit-learn",
-             "--distpath",f"dist/{args.variant}","--workpath",f"build/{args.variant}",
-             "--specpath",f"build/{args.variant}"]
-    if args.variant=="standard":
-        command+=["--exclude-module","torch"]
-    command+=["app.py"]
+    command=build_command(root,args.variant)
     subprocess.run(command,cwd=root,check=True)
     bundle=root/"dist"/args.variant/"LottoAIAnalyzer"
     (bundle/"PORTABLE-README.txt").write_text(
