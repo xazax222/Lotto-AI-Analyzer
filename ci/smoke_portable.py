@@ -1,0 +1,64 @@
+"""Verify the frozen EXE, model imports, and local UI from a different CWD."""
+import argparse
+import json
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("exe",type=Path)
+    parser.add_argument("--models",choices=["ml","all"],required=True)
+    args = parser.parse_args()
+    exe = args.exe.resolve()
+    with tempfile.TemporaryDirectory() as folder:
+        temp = Path(folder)
+        report = temp/"smoke-report.json"
+        subprocess.run([str(exe),"--research","--demo","--holdout","50","--validation","50",
+                        "--models",args.models,"--strict-models","--report",str(report)],
+                       cwd=temp,check=True,timeout=600)
+        result=json.loads(report.read_text(encoding="utf-8"))["backtest"]
+        assert result["all_requested_models_ok"], result["errors"]
+        assert len(result["models"]) == (10 if args.models=="all" else 9)
+        assert result["data_audit"]["source"]["kind"]=="demo"
+        assert result["environment"]["frozen"]
+        assert (exe.parent/"data").is_dir()
+        assert not (temp/"data").exists()
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1",0))
+            port=sock.getsockname()[1]
+        proc=subprocess.Popen([str(exe),"--demo","--no-browser","--port",str(port)],cwd=temp)
+        try:
+            base=f"http://127.0.0.1:{port}"
+            for _ in range(120):
+                if proc.poll() is not None: raise RuntimeError("Frozen application exited")
+                try:
+                    with urllib.request.urlopen(base+"/api/state",timeout=2) as r:
+                        state=json.load(r)
+                    break
+                except OSError:
+                    time.sleep(.5)
+            else: raise RuntimeError("Frozen HTTP server did not start")
+            assert state["source"]["kind"]=="demo"
+            for path,marker in [("/","Lotto AI Analyzer"),("/ui.js","updateRun"),("/style.css","--")]:
+                with urllib.request.urlopen(base+path,timeout=10) as r:
+                    assert r.status==200
+                    assert marker in r.read().decode("utf-8")
+            # A local unauthenticated POST must be rejected.
+            try:
+                urllib.request.urlopen(urllib.request.Request(base+"/api/demo",data=b"",method="POST"))
+            except urllib.error.HTTPError as e:
+                assert e.code==403
+            else: raise AssertionError("POST without local token accepted")
+        finally:
+            proc.terminate()
+            proc.wait(timeout=20)
+    print("Portable smoke test passed",flush=True)
+
+
+if __name__=="__main__":
+    main()

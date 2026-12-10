@@ -25,3 +25,9 @@ opencode.json.bak
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local portable build outputs
+.venv-build/
+build/
+dist/
+*.spec

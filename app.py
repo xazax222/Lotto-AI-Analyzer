@@ -1,15 +1,18 @@
 """Local-only web application. No cloud API, no betting integration."""
 from __future__ import annotations
-import argparse, csv, io, json, os, secrets, threading, traceback, webbrowser
+import argparse, csv, io, json, os, secrets, sys, threading, traceback, webbrowser
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 import numpy as np
 import core
+import research
 
+# Bundled UI is read-only; portable data lives beside the executable.
 ROOT=Path(__file__).resolve().parent
-DATA=ROOT/'data'
+HOME=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else ROOT
+DATA=HOME/'data'
 DATA.mkdir(exist_ok=True)
 DB=DATA/'lotto.csv'; META=DATA/'source.json'
 TOKEN=secrets.token_urlsafe(24)
@@ -79,9 +82,13 @@ def download_job():
 
 
 def analysis_job(holdout,validation,seed,models):
-    with LOCK: rows=list(STATE['rows'])
+    with LOCK:
+        rows=list(STATE['rows']); source=STATE['source']; stats=STATE['stats']
+        STATE['result']=None
     update_status('Obliczanie cech historycznych...')
-    result=core.backtest(rows,holdout,validation,seed,models,update_status)
+    result=research.analyze(rows,source,holdout,validation,seed,models,update_status)
+    if source and source.get('kind')!='demo':
+        research.write_report(DATA/'last-report.json',result,stats)
     with LOCK: STATE['result']=result
 
 
@@ -135,15 +142,21 @@ class Handler(BaseHTTPRequestHandler):
                 def demo():
                     update_status('Generowanie danych syntetycznych...'); install_data(synthetic(),{'kind':'demo','label':'DEMO – dane syntetyczne, nie wyniki Lotto'},False)
                 start_job(demo)
-            elif path=='/api/backtest':
+            elif path in ('/api/backtest','/api/update-and-test'):
                 args=json.loads(raw); holdout=int(args.get('holdout',500)); validation=int(args.get('validation',500)); seed=int(args.get('seed',41))
                 if not 20<=holdout<=3000 or not 20<=validation<=3000: raise ValueError('Zakres obu bloków: 20–3000 losowań.')
                 if not 0<=seed<=2**31-1: raise ValueError('Nieprawidłowe ziarno.')
                 models=args.get('models',[])
                 if not isinstance(models,list) or any(m not in core.ML for m in models): raise ValueError('Nieznany model.')
-                with LOCK:
-                    if len(STATE['rows'])<300+holdout+validation: raise ValueError('Za mało danych dla wybranych bloków.')
-                start_job(lambda:analysis_job(holdout,validation,seed,models))
+                if path=='/api/update-and-test':
+                    def update_and_test():
+                        download_job()
+                        analysis_job(holdout,validation,seed,models)
+                    start_job(update_and_test)
+                else:
+                    with LOCK:
+                        if len(STATE['rows'])<300+holdout+validation: raise ValueError('Za mało danych dla wybranych bloków.')
+                    start_job(lambda:analysis_job(holdout,validation,seed,models))
             else: return self.reply({'error':'Nieznana ścieżka.'},status=404)
             return self.reply({'ok':True},status=202)
         except Exception as e: return self.reply({'error':str(e)},status=400)
@@ -151,7 +164,47 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser(description='Lotto AI Analyzer – lokalne laboratorium statystyczne')
-    p.add_argument('--port',type=int,default=8765); p.add_argument('--no-browser',action='store_true'); p.add_argument('--demo',action='store_true'); args=p.parse_args()
+    p.add_argument('--port',type=int,default=8765)
+    p.add_argument('--no-browser',action='store_true')
+    p.add_argument('--demo',action='store_true',help='Jawnie oznaczone dane syntetyczne')
+    p.add_argument('--research',action='store_true',help='Wykonaj analizę i zakończ bez serwera')
+    p.add_argument('--download',action='store_true',help='Pobierz pełne archiwum MBNet w trybie --research')
+    p.add_argument('--archive-file',type=Path,help='Import TXT/CSV w trybie --research')
+    p.add_argument('--report',type=Path,help='Ścieżka raportu JSON')
+    p.add_argument('--validation',type=int,default=500)
+    p.add_argument('--holdout',type=int,default=500)
+    p.add_argument('--seed',type=int,default=41)
+    p.add_argument('--models',choices=['base','ml','all'],default='base',help='base: statystyka; ml: RF/XGB; all: RF/XGB/LSTM')
+    p.add_argument('--strict-models',action='store_true',help='Zakończ błędem, jeśli nie wykonano wszystkich wybranych modeli')
+    p.add_argument('--version',action='version',version=research.VERSION)
+    args=p.parse_args()
+    if args.research:
+        if sum((args.download,bool(args.archive_file),args.demo))!=1:
+            p.error('--research wymaga dokładnie jednego: --download, --archive-file albo --demo')
+        if not (20<=args.holdout<=3000 and 20<=args.validation<=3000 and 0<=args.seed<=2**31-1):
+            p.error('Nieprawidłowe parametry walidacji, testu lub ziarna')
+        if args.download:
+            rows,url=core.fetch_archive()
+            source={'kind':'archive','label':'MBNet (nieoficjalne archiwum)','url':url}
+        elif args.archive_file:
+            if args.archive_file.stat().st_size>8_000_000: p.error('Plik większy niż 8 MB')
+            rows=core.parse_archive(args.archive_file.read_bytes())
+            source={'kind':'import','label':'Import ręczny – źródło niezweryfikowane'}
+        else:
+            rows=synthetic(500)
+            source={'kind':'demo','label':'DEMO – dane syntetyczne'}
+        models={'base':[], 'ml':core.ML[:2], 'all':core.ML}[args.models]
+        result=research.analyze(rows,source,args.holdout,args.validation,args.seed,models,
+                                lambda msg:print(msg,flush=True))
+        target=args.report or DATA/('demo-report.json' if args.demo else 'last-report.json')
+        research.write_report(target,result,core.statistics(rows))
+        print(f'Raport: {target} | modeli: {len(result["models"])}',flush=True)
+        if args.strict_models and not result['all_requested_models_ok']:
+            print('; '.join(result['errors']),file=sys.stderr)
+            return 2
+        return 0
+    if args.download or args.archive_file or args.report or args.strict_models:
+        p.error('Opcje analizy wymagają --research')
     load_saved()
     if args.demo: install_data(synthetic(),{'kind':'demo','label':'DEMO – dane syntetyczne'},False)
     server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler); url=f'http://127.0.0.1:{server.server_port}'
@@ -161,4 +214,4 @@ def main():
     except KeyboardInterrupt: pass
     finally: server.server_close()
 
-if __name__=='__main__': main()
+if __name__=='__main__': raise SystemExit(main())

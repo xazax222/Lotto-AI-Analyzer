@@ -1,6 +1,6 @@
 """Lotto 6/49: chronological research tools, not a gambling advantage."""
 from __future__ import annotations
-import csv, io, re, json, math, hashlib, urllib.request
+import csv, io, re, json, math, hashlib, urllib.request, time
 from pathlib import Path
 from datetime import datetime
 from collections import Counter
@@ -219,6 +219,7 @@ def backtest(rows, holdout=500, validation=500, seed=41, models=None, progress=N
     for mi,name in enumerate(names):
         if progress: progress(f'Model {mi+1}/{len(names)}: {name}')
         rng=np.random.default_rng(seed+mi*1000)
+        model_started=time.perf_counter()
         try:
             pred=ml_scores(name,f,a,start,n,seed+mi) if name in ML else None
             picks=[]; hits=[]
@@ -229,7 +230,7 @@ def backtest(rows, holdout=500, validation=500, seed=41, models=None, progress=N
                 ix=top6(s,rng); picks.append((ix+1).tolist())
                 if t<n: hits.append(int(a[t,ix].sum()))
             v=summary(hits[:validation]); test=summary(hits[validation:]); next_pick=picks[-1]
-            results.append({'name':name,'validation':v,'test':test,'next':next_pick,'test_hits':hits[validation:]})
+            results.append({'name':name,'validation':v,'test':test,'next':next_pick,'test_hits':hits[validation:], 'elapsed_seconds':round(time.perf_counter()-model_started,3)})
         except ImportError as e: errors.append(f'{name}: brak opcjonalnej biblioteki ({e}).')
         except Exception as e:
             if name in ML: errors.append(f'{name}: {type(e).__name__}: {e}')

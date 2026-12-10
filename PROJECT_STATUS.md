@@ -1,16 +1,15 @@
 # Stan projektu — 2026-12-10
 
-Wersja bazowa: 1.0. Kod źródłowy, zasoby interfejsu i testy są w repozytorium na gałęzi main.
+Wersja 1.1.0 w przygotowaniu. Pierwsze CI wersji 1.0 zakończyło się sukcesem: https://github.com/xazax222/Lotto-AI-Analyzer/actions/runs/48501225535
 
-## Weryfikacja
-- Raport wydania TEST-REPORT.md opisuje 10 zaliczonych testów podstawowych oraz próby opcjonalnych modeli ML na danych syntetycznych.
-- GitHub Actions: dodano macierz Ubuntu/Windows oraz Python 3.11/3.12; wynik pierwszego przebiegu należy sprawdzić w zakładce Actions.
-- Pełne pobranie i weryfikacja rzeczywistego archiwum Lotto nie zostały dotąd potwierdzone.
-- Nie wykonano pełnego testu startu na fizycznym Windowsie, Mint ani Bazzite.
-- Nie potwierdzono żadnej przewagi predykcyjnej na danych rzeczywistych.
+## Zmiany 1.1
+- Automatyczne pobranie danych i trening/test w jednym zadaniu oraz odtwarzalna analiza CLI.
+- Audyt źródła, sumy SHA-256, numeracji, parametrów i wersji środowiska; czas modeli; opisowa korekta Holm.
+- Automatyczny zapis raportu rzeczywistych danych, bez nadpisywania przez DEMO.
+- Budowanie PyInstaller Windows x64 standard (RF/XGB) i full (RF/XGB/LSTM CPU); test zamrożonego programu i wszystkich wbudowanych modeli przed publikacją artefaktu.
+- Osobny workflow Historical Research, który próbuje wykonać analizę rzeczywistego archiwum MBNet.
 
-## Następny krok
-Sprawdzić wynik CI, uruchomić aplikację lokalnie, zaimportować i zweryfikować pełne archiwum. Potem zaplanować test chronologiczny zgodnie z ROADMAP.md.
+## Do potwierdzenia
+Wyniki CI 1.1, budowania portable i rzeczywistej analizy wymagają sprawdzenia w Actions. Nie potwierdzono żadnej przewagi na rzeczywistych danych. Niezależne porównanie archiwum z oficjalnym źródłem, prospektywna replikacja i test na fizycznym komputerze użytkownika pozostają otwarte. EXE nie jest podpisany cyfrowo.
 
-## Higiena repozytorium
-W początkowym imporcie wykryto śledzone pliki opencode.json, opencode.json.bak i pliki __pycache__. .gitignore obejmuje te ścieżki, ale nie usuwa już śledzonych plików. W konfiguracjach nie wykryto nazw pól sugerujących zapisane klucze lub hasła; jest lokalny adres Ollama. Zalecane usunięcie tych plików wyłącznie z indeksu Git na komputerze użytkownika, z zachowaniem lokalnych kopii. Nie zmieniano historii Git.
+W początkowym imporcie są śledzone pliki opencode.json, kopia oraz __pycache__; nie usuwano ich, żeby nie nadpisać lokalnego środowiska użytkownika. Nie są elementem budowanego pakietu.

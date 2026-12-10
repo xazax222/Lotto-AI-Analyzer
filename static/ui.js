@@ -37,7 +37,7 @@ function renderAnnual(){if(!stat)return;let k=Number($('annualNumber').value||1)
 function renderResult(){let r=result;if(!r){$('verdict').hidden=true;$('next').hidden=true;metrics('testMeta',[]);rows('modelRows',[]);$('testChart').replaceChildren();$('hitChart').replaceChildren();$('modelErrors').textContent='';return;}
  let selected=r.models.find(m=>m.name===r.selected);let demo=state.source?.kind==='demo';$('verdict').hidden=false;$('verdict').textContent=(demo?(r.signal?'DEMO – przypadkowy fałszywy sygnał na danych syntetycznych. Generator demonstracyjny jest uczciwy.':'DEMO – dane syntetyczne. Brak sygnału przewagi.'):(r.signal?'Wykryto wstępny sygnał statystyczny. To nie jest potwierdzenie przyszłej przewagi; potrzebna niezależna replikacja.':'Brak potwierdzonego sygnału przewagi nad uczciwym losowaniem.'));
  metrics('testMeta',[['Model wybrany na walidacji',r.selected],['Walidacja',r.validation_range.join(' / ')],['Test',r.test_range.join(' / ')],['Monte Carlo: 95% zakres średniej',fmt(r.monte_carlo.low,3)+'–'+fmt(r.monte_carlo.high,3)]]);
- rows('modelRows',r.models.map(m=>[m.name,fmt(m.validation.mean,4),fmt(m.test.mean,4),int(m.test.ge3),pvalue(m.test.p)]),r.models.indexOf(selected));
+ rows('modelRows',r.models.map(m=>[m.name,fmt(m.validation.mean,4),fmt(m.test.mean,4),int(m.test.ge3),pvalue(m.test.p),pvalue(m.test.p_holm),fmt(m.elapsed_seconds,3)]),r.models.indexOf(selected));
  // Table retains the exact model names; chart uses compact labels to avoid overlaps.
  let labels=r.models.map(m=>({'Bayes (cała historia)':'Bayes','Częstość 50':'Cz.50','Częstość 200':'Cz.200','Trend 50/200':'Trend','Przejścia':'Przej.','Odstępy':'Odst.','Random Forest':'RF','XGBoost':'XGB'})[m.name]||m.name);
  chart('testChart',labels,[{name:'Walidacja',values:r.models.map(m=>m.validation.mean)},{name:'Test',values:r.models.map(m=>m.test.mean)}],{ref:36/49,decimals:2,title:'Średnia liczba trafień poszczególnych modeli'});
@@ -48,7 +48,7 @@ async function refresh(){try{
  let old=state;state=await api('/api/state');token=state.token;$('status').textContent=state.status;$('status').setAttribute('aria-busy',String(state.busy));if(state.error)err(state.error);
  let m=state.meta,key=m.sha256+'|'+state.source?.kind;metrics('metadata',[['Liczba losowań',int(m.count)],['Pierwsza data',m.first||'–'],['Ostatnia data',m.last||'–'],['Ostatni wynik',m.last_numbers?.join(' · ')||'–']]);
  let desc=state.source?.label||'Brak danych. Pobierz archiwum lub importuj plik.';if(m.count&&(m.first_id!==1||m.first!=='1957-01-27'||m.missing_ids))desc+=' | Niepełny zakres archiwum Lotto lub dane demonstracyjne.';$('source').textContent=desc+(m.count?' | Braki numeracji: '+int(m.missing_ids):'');
- ['download','import','demo','run'].forEach(id=>$(id).disabled=state.busy||(id==='run'&&m.count<340));
+ ['download','import','demo','run','updateRun'].forEach(id=>$(id).disabled=state.busy||(id==='run'&&m.count<340));
  if(key!==dataKey){dataKey=key;stat=state.has_stats?await api('/api/stats'):null;result=null;resultLoaded=false;if(active==='stats')renderStats();else if(active==='models')renderResult();}
  if(state.has_result&&(!resultLoaded||old?.busy&&!state.busy)){result=await api('/api/result');resultLoaded=true;if(active==='models')renderResult();}
  else if(!state.has_result&&resultLoaded){result=null;resultLoaded=false;if(active==='models')renderResult();}
@@ -56,7 +56,9 @@ async function refresh(){try{
 $('download').addEventListener('click',()=>post('/api/download'));
 $('import').addEventListener('click',()=>$('file').click());$('file').addEventListener('change',()=>{let file=$('file').files[0];if(file)post('/api/import',file);$('file').value='';});
 $('demo').addEventListener('click',()=>post('/api/demo'));
-$('run').addEventListener('click',()=>post('/api/backtest',JSON.stringify({validation:Number($('validation').value),holdout:Number($('holdout').value),seed:Number($('seed').value),models:[...document.querySelectorAll('.model:checked')].map(e=>e.value)})));
+function analysisSettings(){return JSON.stringify({validation:Number($('validation').value),holdout:Number($('holdout').value),seed:Number($('seed').value),models:[...document.querySelectorAll('.model:checked')].map(e=>e.value)});}
+$('run').addEventListener('click',()=>post('/api/backtest',analysisSettings()));
+$('updateRun').addEventListener('click',()=>post('/api/update-and-test',analysisSettings()));
 $('window').addEventListener('change',renderStats);$('annualNumber').replaceChildren(...Array.from({length:49},(_,i)=>el('option',i+1)));$('annualNumber').addEventListener('change',renderAnnual);
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==active);if(active==='stats')renderStats();if(active==='models')renderResult();}));
 window.addEventListener('resize',()=>{if(active==='stats')renderStats();if(active==='models')renderResult();});

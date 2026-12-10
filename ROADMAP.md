@@ -5,12 +5,12 @@
 - [x] Analiza rozkładu 6/49, siedem modeli bazowych i trzy opcjonalne modele ML.
 - [x] Chronologiczna walidacja, test końcowy, eksport raportu i testy regresji.
 - [x] Repozytorium GitHub, instrukcje dla agentów.
-- [ ] Potwierdzenie zielonego CI na Windows i Ubuntu.
+- [x] Potwierdzenie zielonego CI wersji 1.0 na Windows i Ubuntu.
 - [ ] Weryfikacja pełnego rzeczywistego archiwum z oficjalnymi wynikami i test startu na Windows.
 
 ## 1.1 — wiarygodność i odtwarzalność
-- [ ] Raport pochodzenia danych, kompletności i sum kontrolnych.
-- [ ] Powtarzalny tryb analizy rzeczywistych danych bez interfejsu.
+- [x] Audyt pochodzenia danych, numeracji i sum kontrolnych (bez oficjalnej weryfikacji).
+- [x] Powtarzalny tryb analizy bez interfejsu i automatyczny zapis raportu.
 - [ ] Z góry ustalony podział czasowy i zamrożone ustawienia przed testem końcowym.
 - [ ] Przedziały ufności, korekta wielokrotnych porównań i symulacje hipotezy zerowej.
 - [ ] Opcjonalne testy ML oraz pomiar czasu obliczeń i zużycia pamięci.
@@ -19,3 +19,7 @@
 
 ## Zasady
 Badamy hipotezę o odchyleniach od uczciwego losowania, a nie obiecujemy wygranej. Dane demonstracyjne nie są rzeczywistą historią. Brak przewagi jest pełnoprawnym wynikiem eksperymentu. Nie wybieramy hiperparametrów na podstawie końcowego zbioru testowego; dodatkowa analiza ma charakter eksploracyjny. Nie dodajemy automatycznego zawierania zakładów, płatnych usług ani publikacji lokalnych danych.
+
+- [x] Pipeline budowania dwóch wariantów Windows x64 portable i test zamrożonego EXE.
+- [ ] Potwierdzenie przebiegów portable oraz pobrania artefaktów.
+- [ ] Wynik analizy rzeczywistego archiwum i niezależna weryfikacja źródła.

@@ -1,0 +1,51 @@
+name: Windows Portable
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.py'
+      - 'static/**'
+      - 'requirements*.txt'
+      - '.github/workflows/portable.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [standard, full]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Install build dependencies
+        run: python -m pip install -r requirements-ml.txt "pyinstaller>=6.11,<7"
+      - name: Install CPU LSTM dependencies
+        if: matrix.variant == 'full'
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Build Windows x64 portable
+        run: python ci/build_portable.py --variant ${{ matrix.variant }}
+      - name: Smoke test frozen application
+        run: python ci/smoke_portable.py "dist/${{ matrix.variant }}/LottoAIAnalyzer/LottoAIAnalyzer.exe" --models ${{ matrix.variant == 'full' && 'all' || 'ml' }}
+      - name: Upload tested portable folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lotto-AI-Analyzer-1.1-Windows-x64-${{ matrix.variant }}-${{ github.run_number }}
+          path: dist/${{ matrix.variant }}/LottoAIAnalyzer/
+          if-no-files-found: error
+          retention-days: 30

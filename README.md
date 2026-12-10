@@ -1,4 +1,4 @@
-# Lotto AI Analyzer 1.0
+# Lotto AI Analyzer 1.1
 
 Lokalne laboratorium statystyczne Lotto / dawnego Dużego Lotka (6 z 49). Program nie zawiera funkcji zawierania zakładów, nie korzysta z płatnych API ani nie wymaga Ollamy. Modele obliczane są na CPU. Wersja podstawowa używa NumPy i SciPy; dodatkowe modele ML są opcjonalne.
 
@@ -88,3 +88,21 @@ opencode.cmd run --standalone --agent build --model ollama/packcad-gpt:20b "Read
 ## Stan weryfikacji
 
 Zobacz `TEST-REPORT.md`. Program jest dostarczany jako kod źródłowy i skrypt startowy, nie skompilowany EXE. Nie wykonano testu na fizycznym Windowsie ani nie pobrano kompletnego archiwum w środowisku testowym z powodu ograniczeń sieciowych.
+
+
+## Windows x64 — wersja portable 1.1
+
+W zakładce [Actions](https://github.com/xazax222/Lotto-AI-Analyzer/actions) wybierz zakończony pomyślnie workflow **Windows Portable** i pobierz artefakt **standard** (RF i XGBoost) lub **full** (także LSTM na CPU). Rozpakuj cały ZIP w zapisywalnym katalogu. Uruchom LottoAIAnalyzer.exe; nie przenoś samego EXE bez katalogu _internal. Python i Ollama nie są potrzebne. Aplikacja używa lokalnej przeglądarki, a baza i raporty pozostają w katalogu data obok EXE. Pobieranie archiwum wymaga Internetu, import działa offline. EXE nie jest podpisany cyfrowo.
+
+Lokalne budowanie wymaga Windows x64 i Pythona 3.11: BUILD-PORTABLE-WINDOWS.bat standard lub BUILD-PORTABLE-WINDOWS.bat full. Skrypt tworzy osobny venv, uruchamia testy, buduje pakiet i testuje zamrożony EXE. Wynik: dist/standard/LottoAIAnalyzer lub dist/full/LottoAIAnalyzer.
+
+## Analiza 1.1 bez przeglądarki
+
+W zakładce Modele i testy przycisk **Aktualizuj archiwum i testuj** pobiera dane i wykonuje chronologiczną walidację, trening oraz test w jednym zadaniu. Wybrane modele są trenowane ponownie co 250 losowań. Raport rzeczywistych danych zapisuje się w data/last-report.json; dane DEMO nie nadpisują tego pliku. Dodano czas poszczególnych modeli i całej analizy, audyt pochodzenia i numeracji, parametry eksperymentu oraz opisową korektę Holm dla p wszystkich testowanych modeli poza kontrolą losową. Korekta nie uwzględnia powtórzeń analiz na tych samych danych ani strojenia. Nie stanowi potwierdzenia przewagi.
+
+Przykład CLI z rzeczywistym archiwum:
+
+    python app.py --research --download --models all --strict-models --validation 500 --holdout 500 --seed 41 --report reports/research.json
+
+W wersji portable zastąp python app.py przez .\LottoAIAnalyzer.exe. Dla ręcznego źródła zastąp --download przez --archive-file lotto.txt. Wersja standard obsługuje --models ml; full obsługuje --models all. Opcja --demo jest jawnie syntetyczna; dla niej ustaw --validation 50 --holdout 50. Brak danych lub błąd pobierania nie uruchamia DEMO automatycznie. Osobny workflow **Historical Research** próbuje pobrać i przeanalizować rzeczywiste archiwum; nie publikuje surowej bazy, tylko raport. Źródło MBNet jest nieoficjalne; kompletność numeracji nie zastępuje niezależnego porównania z Totalizatorem.
+

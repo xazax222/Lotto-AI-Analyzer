@@ -7,3 +7,5 @@
 - Porównuj każdy model z uczciwym 6/49, średnia trafień 36/49. Nie obiecuj przewidywania zwycięskich liczb ani zwiększania szans bez niezależnej replikacji.
 - Nie dodawaj integracji zawierania zakładów, automatycznych zakupów, płatnych API ani publikacji danych. Serwer ma pozostać tylko lokalny.
 - Przed zmianą funkcji uzasadnij zakres; po zmianach uruchom testy regresji i uzupełnij dokumentację. Nie usuwaj istniejących danych użytkownika.
+
+- Od wersji 1.1 research.py rozszerza wyniki o audyt, czas i korektę Holm. Utrzymuj istniejącą metodologię i oznaczenia DEMO. Przy zmianach wykonaj również testy w tests/test_research.py i test portable, jeśli pracujesz na Windows.

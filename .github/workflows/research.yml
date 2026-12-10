@@ -1,0 +1,35 @@
+name: Historical Research
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/research.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install analysis dependencies
+        run: |
+          python -m pip install -r requirements-ml.txt
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Download actual archive and evaluate all models
+        run: python app.py --research --download --models all --strict-models --validation 500 --holdout 500 --seed 41 --report reports/historical-research.json
+      - name: Upload actual-data report if available
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lotto-historical-research-${{ github.run_number }}
+          path: reports/historical-research.json
+          if-no-files-found: warn
+          retention-days: 30
