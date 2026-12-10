@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let token='',stat=null,result=null,state=null,active='stats',dataKey='',resultLoaded=false,benchmark=null,benchmarkRevision=-1;
+let token='',stat=null,result=null,state=null,active='stats',dataKey='',resultLoaded=false,benchmark=null,benchmarkRevision=-1,systemCatalog=null,systemResult=null,systemRevision=-1;
 const fmt=(x,n=2)=>x==null?'–':Number(x).toLocaleString('pl-PL',{maximumFractionDigits:n,minimumFractionDigits:n});
 const int=x=>x==null?'–':Number(x).toLocaleString('pl-PL');
 const pvalue=x=>x==null?'–':x<.0001?x.toExponential(2):fmt(x,4);
@@ -67,17 +67,55 @@ function previewSeeds(){
  const plan=Array.from({length:count},(_,i)=>(seed+i)%2147483648);
  $('seedPreview').textContent='Ziarna: '+plan.join(', ')+'. Czas obliczeń może wzrosnąć około '+count+' razy; zacznij od 5.';
 }
+function renderSystemInfo(){
+ if(!systemCatalog)return;
+ const systems=systemCatalog.systems,s=systems.find(x=>x.size===Number($('systemSize').value));
+ if(!s)return;
+ metrics('systemInfo',[['Kombinacje',int(s.combinations)],['Koszt Lotto',int(s.cost_pln)+' zł'],['Szansa 6/6','1 : '+int(Math.round(s.jackpot_one_in))],['Szansa ≥3 trafień',fmt(s.any_prize_probability*100,3)+'%'],['Średnia losowa',fmt(s.expected_hits,4)]]);
+ $('systemPriceNote').textContent='Cennik Lotto: '+s.price_per_combination_pln+' zł / kombinację (stan '+s.price_date+'). Plus pokazany tylko w kosztach. Źródło: lotto.pl/faq.';
+ rows('systemSizesRows',systems.map(x=>[x.size,int(x.combinations),int(x.cost_pln)+' zł',int(x.cost_plus_pln)+' zł','1 : '+int(Math.round(x.jackpot_one_in)),fmt(x.expected_hits,4)]),systems.indexOf(s));
+ rows('systemTierRows',s.tiers.map(t=>[t.system_hits,fmt(s.probabilities[t.system_hits]*100,6)+'%',...t.combinations_by_hits.slice(3).map(int)]));
+}
+function renderSystemSet(){
+ if(!systemResult)return;
+ const m=systemResult.models.find(x=>x.name===$('systemResultModel').value);
+ $('systemBalls').replaceChildren(...(m?.experimental_set||[]).map(n=>el('span',n,'ball')));
+ $('systemPickNote').textContent=(systemResult.data_audit.source?.kind==='demo'?'DEMO – sztuczne dane. ':'')+
+ 'Zestaw systemu '+systemResult.system.size+' z ocen modelu '+(m?.name||'')+'. Nie wykazano, że jest bardziej prawdopodobny od innego zestawu tej samej wielkości.';
+}
+function renderSystemResult(){
+ const r=systemResult;
+ $('systemResults').hidden=!r;$('exportSystem').hidden=!r;
+ if(!r){rows('systemResultRows',[]);metrics('systemResultMeta',[]);$('systemChart').replaceChildren();$('systemBalls').replaceChildren();$('systemResultModel').replaceChildren();$('systemErrors').hidden=true;return;}
+ const s=r.system;
+ $('systemResultNote').textContent=(r.data_audit.source?.kind==='demo'?'DEMO – dane syntetyczne. ':'')+
+ 'Zakończony test: system '+s.size+'. '+(r.all_requested_models_ok?'Wszystkie wybrane modele wykonane. ':'Część modeli zwróciła błędy. ')+'Wybór modelu wyłącznie na walidacji; wynik nie dowodzi przewagi.';
+ metrics('systemResultMeta',[['System',s.size],['Średnia losowa',fmt(s.expected_hits,4)],['Walidacja',r.validation_range.join(' / ')],['Test',r.test_range.join(' / ')],['Model wybrany na walidacji',r.selected_on_validation],['Czas [s]',fmt(r.elapsed_seconds,2)]]);
+ rows('systemResultRows',r.models.map(m=>[m.name,fmt(m.validation.mean_hits,4),fmt(m.test.mean_hits,4),int(m.test.draws_with_any_prize),...m.test.combinations_by_hits.slice(3).map(int)]),r.models.findIndex(m=>m.name===r.selected_on_validation));
+ const names=r.models.map(m=>({'Bayes (cała historia)':'Bayes','Częstość 50':'Cz.50','Częstość 200':'Cz.200','Trend 50/200':'Trend','Przejścia':'Przej.','Odstępy':'Odst.','Random Forest':'RF','XGBoost':'XGB'})[m.name]||m.name);
+ chart('systemChart',names,[{name:'Walidacja',values:r.models.map(m=>m.validation.mean_hits)},{name:'Test',values:r.models.map(m=>m.test.mean_hits)}],{ref:s.expected_hits,decimals:2,title:'Średnia liczba trafień w systemie'});
+ const select=$('systemResultModel'),old=select.value;
+ select.replaceChildren(...r.models.map(m=>{const o=el('option',m.name);o.value=m.name;return o;}));
+ select.value=r.models.some(m=>m.name===old)?old:r.selected_on_validation;
+ renderSystemSet();
+ $('systemErrors').textContent=r.errors.join(' | ');$('systemErrors').hidden=!r.errors.length;
+}
 async function refresh(){try{
  let old=state;state=await api('/api/state');token=state.token;$('status').textContent=state.status;$('status').setAttribute('aria-busy',String(state.busy));if(state.error)err(state.error);
+ $('demoBanner').hidden=state.source?.kind!=='demo';
+ if(!systemCatalog){systemCatalog=await api('/api/system/info');renderSystemInfo();}
  let m=state.meta,key=m.sha256+'|'+state.source?.kind;metrics('metadata',[['Liczba losowań',int(m.count)],['Pierwsza data',m.first||'–'],['Ostatnia data',m.last||'–'],['Ostatni wynik',m.last_numbers?.join(' · ')||'–']]);
  let desc=state.source?.label||'Brak danych. Pobierz archiwum lub importuj plik.';if(m.count&&(m.first_id!==1||m.first!=='1957-01-27'||m.missing_ids))desc+=' | Niepełny zakres archiwum Lotto lub dane demonstracyjne.';$('source').textContent=desc+(m.count?' | Braki numeracji: '+int(m.missing_ids):'');
- ['download','import','demo','run','updateRun','runBenchmark'].forEach(id=>$(id).disabled=state.busy||(['run','runBenchmark'].includes(id)&&m.count<340));
+ ['download','import','demo','run','updateRun','runBenchmark','runSystem'].forEach(id=>$(id).disabled=state.busy||(['run','runBenchmark','runSystem'].includes(id)&&m.count<340));
  $('benchmarkProgress').textContent=state.busy&&state.status.startsWith('Multi-Seed')?state.status:'';
- if(key!==dataKey){dataKey=key;stat=state.has_stats?await api('/api/stats'):null;result=null;resultLoaded=false;benchmark=null;benchmarkRevision=-1;if(active==='stats')renderStats();else if(active==='models'){renderResult();renderBenchmark();}}
+ $('systemProgress').textContent=state.busy&&state.status.startsWith('System ')?state.status:'';
+ if(key!==dataKey){dataKey=key;stat=state.has_stats?await api('/api/stats'):null;result=null;resultLoaded=false;benchmark=null;benchmarkRevision=-1;systemResult=null;systemRevision=-1;if(active==='stats')renderStats();else if(active==='models'){renderResult();renderBenchmark();}else if(active==='system')renderSystemResult();}
  if(state.has_result&&(!resultLoaded||old?.busy&&!state.busy)){result=await api('/api/result');resultLoaded=true;if(active==='models')renderResult();}
  else if(!state.has_result&&resultLoaded){result=null;resultLoaded=false;if(active==='models')renderResult();}
  if(state.has_benchmark&&benchmarkRevision!==state.benchmark_revision){benchmark=await api('/api/benchmark');benchmarkRevision=state.benchmark_revision;if(active==='models')renderBenchmark();}
  else if(!state.has_benchmark&&benchmark){benchmark=null;benchmarkRevision=-1;if(active==='models')renderBenchmark();}
+ if(state.has_system&&systemRevision!==state.system_revision){systemResult=await api('/api/system/result');systemRevision=state.system_revision;if(active==='system')renderSystemResult();}
+ else if(!state.has_system&&systemResult){systemResult=null;systemRevision=-1;if(active==='system')renderSystemResult();}
  }catch(e){err('Błąd połączenia lokalnego: '+e.message);}}
 $('download').addEventListener('click',()=>post('/api/download'));
 $('import').addEventListener('click',()=>$('file').click());$('file').addEventListener('change',()=>{let file=$('file').files[0];if(file)post('/api/import',file);$('file').value='';});
@@ -86,8 +124,11 @@ function analysisSettings(){return JSON.stringify({validation:Number($('validati
 $('run').addEventListener('click',()=>post('/api/backtest',analysisSettings()));
 $('updateRun').addEventListener('click',()=>post('/api/update-and-test',analysisSettings()));
 $('runBenchmark').addEventListener('click',()=>post('/api/multi-seed',JSON.stringify({...JSON.parse(analysisSettings()),count:Number($('seedCount').value)})));
+$('systemSize').addEventListener('change',renderSystemInfo);
+$('systemResultModel').addEventListener('change',renderSystemSet);
+$('runSystem').addEventListener('click',()=>post('/api/system/backtest',JSON.stringify({size:Number($('systemSize').value),validation:Number($('systemValidation').value),holdout:Number($('systemHoldout').value),seed:Number($('systemSeed').value),models:[...document.querySelectorAll('.systemModel:checked')].map(e=>e.value)})));
 $('seed').addEventListener('input',previewSeeds);$('seedCount').addEventListener('change',previewSeeds);previewSeeds();
 $('window').addEventListener('change',renderStats);$('annualNumber').replaceChildren(...Array.from({length:49},(_,i)=>el('option',i+1)));$('annualNumber').addEventListener('change',renderAnnual);
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==active);if(active==='stats')renderStats();if(active==='models'){renderResult();renderBenchmark();}}));
-window.addEventListener('resize',()=>{if(active==='stats')renderStats();if(active==='models'){renderResult();renderBenchmark();}});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==active);if(active==='stats')renderStats();if(active==='models'){renderResult();renderBenchmark();}if(active==='system'){renderSystemInfo();renderSystemResult();}}));
+window.addEventListener('resize',()=>{if(active==='stats')renderStats();if(active==='models'){renderResult();renderBenchmark();}if(active==='system')renderSystemResult();});
 (async()=>{await refresh();setInterval(refresh,1400);})();

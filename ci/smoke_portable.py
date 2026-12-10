@@ -114,6 +114,26 @@ def main():
             assert get("/api/result")==single
             assert get("/api/export/benchmark.json")["benchmark"]==benchmark
             assert not (exe.parent/"data"/"last-benchmark.json").exists()
+            # System catalog and a full model run through the frozen program.
+            catalog=get("/api/system/info")
+            assert [s["size"] for s in catalog["systems"]]==list(range(7,13))
+            assert [s["combinations"] for s in catalog["systems"]]==[7,28,84,210,462,924]
+            models=["Random Forest","XGBoost"]+(["LSTM"] if args.models=="all" else [])
+            post("/api/system/backtest",{**settings,"size":8,"models":models})
+            assert wait_job()["has_system"]
+            system=get("/api/system/result")
+            assert system["all_requested_models_ok"],system["errors"]
+            assert system["system"]["size"]==8 and system["system"]["cost_pln"]==140
+            assert len(system["models"])==7+len(models)
+            for model in system["models"]:
+                assert len(set(model["experimental_set"]))==8
+                assert sum(model["test"]["hits_hist"])==50
+                assert sum(model["test"]["combinations_by_hits"])==50*28
+            assert system["data_audit"]["source"]["kind"]=="demo"
+            assert get("/api/export/system.json")["system_analysis"]==system
+            assert get("/api/result")==single
+            assert get("/api/benchmark")==benchmark
+            assert not (exe.parent/"data"/"last-system-report.json").exists()
         finally:
             proc.terminate()
             proc.wait(timeout=20)

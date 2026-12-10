@@ -19,3 +19,6 @@ CI i oba buildy portable z poprawką kodowania zakończyły się sukcesem (przeb
 
 ## Wersja 1.2.0 — Multi-Seed
 Przebiegi wersji z archiwum offline (48522261265 i 48522261266) zakończyły się sukcesem. Dodano powtarzalną analizę wrażliwości na ziarno w UI i CLI, statystyki opisowe, osobny raport oraz testy regresji i smoke test endpointu portable. Nie zmieniano modelu zerowego ani dotychczasowych oczekiwań testów. Wyniki CI i budowania 1.2 wymagają potwierdzenia. Wielokrotne użycie tego samego okresu nie jest niezależnym potwierdzeniem przewagi.
+
+## Wersja 1.3.0
+CI i oba buildy 1.2 zakończyły się sukcesem (48534324235, 48534322771). Dodano kalkulator pełnych systemów 7–12 oraz osobną analizę historyczną systemów, własne rozkłady teoretyczne, ceny wg oficjalnego FAQ z 10.12.2026, raport i globalny baner DEMO. Pięć nowych testów jednostkowych oraz rozszerzony smoke test zamrożonego programu; wynik nowego CI i portable wymaga potwierdzenia. Dotychczasowy silnik 6/49 i Multi-Seed pozostają bez zmian. Nie dodano automatycznego zawierania zakładów ani analizy zysku.

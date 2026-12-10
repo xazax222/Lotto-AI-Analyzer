@@ -1,4 +1,4 @@
-# Lotto AI Analyzer 1.2
+# Lotto AI Analyzer 1.3
 
 Lokalne laboratorium statystyczne Lotto / dawnego Dużego Lotka (6 z 49). Program nie zawiera funkcji zawierania zakładów, nie korzysta z płatnych API ani nie wymaga Ollamy. Modele obliczane są na CPU. Wersja podstawowa używa NumPy i SciPy; dodatkowe modele ML są opcjonalne.
 
@@ -138,3 +138,9 @@ CLI z istniejącą bazą portable (przykład; pełna wersja):
 
 Podaj --report, jeśli chcesz zapisać osobną kopię. W standardowym pakiecie wybierz
 --models ml, jeśli potrzebujesz RF i XGBoost bez LSTM.
+
+## Gra systemowa (1.3)
+
+Nowa zakładka **Gra systemowa** obejmuje pełne systemy 7–12 liczb. Kalkulator bez danych historycznych pokazuje wszystkie C(k,6) kombinacje, koszt pojedynczego losowania (5 zł za prosty zakład, z Plusem 6 zł, wg https://www.lotto.pl/faq na 10.12.2026), dokładne prawdopodobieństwa liczby trafień i liczbę zakładów prostych wygrywających poszczególne stopnie. Wartości kosztów nie są historycznymi cenami, a Plus uwzględniono tylko w kalkulatorze kosztu.
+
+Osobny test historyczny porównuje modele na tym samym rozmiarze systemu: każde typowanie używa wyłącznie wcześniejszych wyników i wybiera k liczb. Średnia odniesienia to 6*k/49, a rozkład trafień jest hipergeometryczny. Wyboru modelu dokonuje wyłącznie walidacja; nie test końcowy. Raport pokazuje liczby trafionych kombinacji, a nie zysk. Kombinacje są zależne, nie wolno traktować ich jako niezależnych prób. Eksperymentalne zestawy modeli nie są bardziej prawdopodobne bez niezależnej replikacji. Analiza dotyczy Lotto, bez wyników Plusa. Raport JSON zapisuje się niezależnie w data/last-system-report.json dla danych niesyntetycznych. Tryb DEMO jest oznaczony globalnym banerem. Nie dodano zawierania zakładów, połączeń z kontem, zakupów ani prognoz wypłat.

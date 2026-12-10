@@ -27,3 +27,8 @@ Badamy hipotezę o odchyleniach od uczciwego losowania, a nie obiecujemy wygrane
 ## 1.2 — stabilność modeli
 - [x] Multi-Seed Benchmark: 5/10/20/50 ziaren, statystyki opisowe, jawna lista błędów i osobny raport.
 - [ ] Potwierdzenie CI, obu pakietów portable oraz testu nowego endpointu w zamrożonym EXE.
+
+## 1.3 — pełne systemy
+- [x] Kalkulator kombinatoryczny 7–12, bieżące ceny z podanym źródłem i rozkład trafień.
+- [x] Osobny walk-forward modeli dla k liczb, osobny raport i globalne oznaczenie DEMO.
+- [ ] Potwierdzenie nowych testów CI i obu paczek portable.

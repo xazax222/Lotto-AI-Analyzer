@@ -35,7 +35,7 @@ def main():
     subprocess.run(command,cwd=root,check=True)
     bundle=root/"dist"/args.variant/"LottoAIAnalyzer"
     (bundle/"PORTABLE-README.txt").write_text(
-        "Lotto AI Analyzer 1.2.0\n"
+        "Lotto AI Analyzer 1.3.0\n"
         f"Variant: {args.variant}\n"
         "Unzip the entire folder, then launch LottoAIAnalyzer.exe.\n"
         "Keep _internal alongside the EXE. No Python installation or Ollama needed.\n"

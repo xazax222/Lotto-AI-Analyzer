@@ -11,3 +11,5 @@
 - Od wersji 1.1 research.py rozszerza wyniki o audyt, czas i korektę Holm. Utrzymuj istniejącą metodologię i oznaczenia DEMO. Przy zmianach wykonaj również testy w tests/test_research.py i test portable, jeśli pracujesz na Windows.
 
 - Multi-Seed musi zachować identyczne dane i okna czasowe we wszystkich próbach. Raportuj nieudane próby i mianowniki. Nie wybieraj najlepszego ziarna na podstawie testu, nie łącz wartości p ani nie traktuj wielokrotnie użytych losowań jako niezależnych obserwacji. Zachowuj oddzielny raport i sprawdzaj testy test_benchmark.py.
+
+- system_analysis.py: pełne systemy 7–12. Wzór C(k,6), hipergeometryczna liczba trafień, C(h,j)*C(k-h,6-j) kombinacji o j trafieniach. Nie traktuj kombinacji jako niezależnych prób. Porównuj modele przy stałym k; wybór tylko na walidacji. Aktualizując cenę podaj datę i oficjalne źródło. Nie dodawaj zakupów zakładów ani prognoz zysku.

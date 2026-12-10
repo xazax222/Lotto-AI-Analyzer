@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 import numpy as np
 import core
 import research
+import system_analysis
 
 # Bundled UI is read-only; portable data lives beside the executable.
 ROOT=Path(__file__).resolve().parent
@@ -17,7 +18,7 @@ DATA.mkdir(exist_ok=True)
 DB=DATA/'lotto.csv'; META=DATA/'source.json'
 TOKEN=secrets.token_urlsafe(24)
 LOCK=threading.RLock()
-STATE={'busy':False,'status':'Gotowy','error':None,'rows':[],'source':None,'stats':None,'result':None,'benchmark':None,'benchmark_revision':0}
+STATE={'busy':False,'status':'Gotowy','error':None,'rows':[],'source':None,'stats':None,'result':None,'benchmark':None,'benchmark_revision':0,'system_result':None,'system_revision':0}
 
 
 def synthetic(n=7441, seed=123, biased=False):
@@ -35,7 +36,7 @@ def install_data(rows, source, persist=True):
     stats=core.statistics(rows)
     if persist: save_data(rows,source)
     with LOCK:
-        STATE.update(rows=rows,source=source,stats=stats,result=None,benchmark=None)
+        STATE.update(rows=rows,source=source,stats=stats,result=None,benchmark=None,system_result=None)
 
 
 def load_saved():
@@ -70,7 +71,7 @@ def start_job(fn):
 
 def state_view():
     with LOCK:
-        return {'busy':STATE['busy'],'status':STATE['status'],'error':STATE['error'],'meta':core.metadata(STATE['rows']),'source':STATE['source'],'has_stats':STATE['stats'] is not None,'has_result':STATE['result'] is not None,'has_benchmark':STATE['benchmark'] is not None,'benchmark_revision':STATE['benchmark_revision']}
+        return {'busy':STATE['busy'],'status':STATE['status'],'error':STATE['error'],'meta':core.metadata(STATE['rows']),'source':STATE['source'],'has_stats':STATE['stats'] is not None,'has_result':STATE['result'] is not None,'has_benchmark':STATE['benchmark'] is not None,'benchmark_revision':STATE['benchmark_revision'],'has_system':STATE['system_result'] is not None,'system_revision':STATE['system_revision']}
 
 
 def download_job():
@@ -111,6 +112,17 @@ def benchmark_job(holdout,validation,seed,count,models):
         STATE['benchmark_revision']+=1
 
 
+def system_job(size,holdout,validation,seed,models):
+    with LOCK:
+        rows=list(STATE['rows']); source=STATE['source']
+    result=system_analysis.analyze(rows,source,size,holdout,validation,seed,models,update_status)
+    if source and source.get('kind')!='demo':
+        system_analysis.write_report(DATA/'last-system-report.json',result)
+    with LOCK:
+        STATE['system_result']=result
+        STATE['system_revision']+=1
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt,*args): pass
     def reply(self,data,content_type='application/json; charset=utf-8',status=200,filename=None):
@@ -136,6 +148,15 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK: return self.reply(STATE['stats'])
         if path=='/api/result':
             with LOCK: return self.reply(STATE['result'])
+        if path=='/api/system/info': return self.reply(system_analysis.catalog())
+        if path=='/api/system/result':
+            with LOCK: return self.reply(STATE['system_result'])
+        if path=='/api/export/system.json':
+            with LOCK:
+                if STATE['system_result'] is None:
+                    return self.reply({'error':'Brak zakończonej analizy systemowej.'},status=404)
+                raw=json.dumps({'system_analysis':STATE['system_result']},ensure_ascii=False,indent=2,allow_nan=False).encode('utf-8')
+            return self.reply(raw,'application/json; charset=utf-8',filename='lotto-system-report.json')
         if path=='/api/benchmark':
             with LOCK: return self.reply(STATE['benchmark'])
         if path=='/api/export/benchmark.json':
@@ -169,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
                 def demo():
                     update_status('Generowanie danych syntetycznych...'); install_data(synthetic(),{'kind':'demo','label':'DEMO – dane syntetyczne, nie wyniki Lotto'},False)
                 start_job(demo)
-            elif path in ('/api/backtest','/api/update-and-test','/api/multi-seed'):
+            elif path in ('/api/backtest','/api/update-and-test','/api/multi-seed','/api/system/backtest'):
                 args=json.loads(raw); holdout=int(args.get('holdout',500)); validation=int(args.get('validation',500)); seed=int(args.get('seed',41))
                 if not 20<=holdout<=3000 or not 20<=validation<=3000: raise ValueError('Zakres obu bloków: 20–3000 losowań.')
                 if not 0<=seed<=2**31-1: raise ValueError('Nieprawidłowe ziarno.')
@@ -187,6 +208,9 @@ class Handler(BaseHTTPRequestHandler):
                         count=args.get('count',5)
                         research.seed_plan(seed,count)
                         start_job(lambda:benchmark_job(holdout,validation,seed,count,models))
+                    elif path=='/api/system/backtest':
+                        size=system_analysis.validate_size(args.get('size'))
+                        start_job(lambda:system_job(size,holdout,validation,seed,models))
                     else:
                         start_job(lambda:analysis_job(holdout,validation,seed,models))
             else: return self.reply({'error':'Nieznana ścieżka.'},status=404)
