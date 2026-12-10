@@ -1,8 +1,10 @@
 """Verify the frozen EXE, model imports, and local UI from a different CWD."""
 import argparse
 import json
+import os
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -18,9 +20,16 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         temp = Path(folder)
         report = temp/"smoke-report.json"
-        subprocess.run([str(exe),"--research","--demo","--holdout","50","--validation","50",
-                        "--models",args.models,"--strict-models","--report",str(report)],
-                       cwd=temp,check=True,timeout=600)
+        # Reproduce the Windows cp1252 startup failure even on UTF-8 runners.
+        env={**os.environ,"PYTHONIOENCODING":"cp1252:strict","PYTHONUTF8":"0"}
+        completed=subprocess.run([str(exe),"--research","--demo","--holdout","50","--validation","50",
+                                  "--models",args.models,"--strict-models","--report",str(report)],
+                                 cwd=temp,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                                 check=False,timeout=600)
+        sys.stdout.buffer.write(completed.stdout)
+        sys.stdout.buffer.flush()
+        completed.check_returncode()
+        assert "Bayes (cała historia)" in completed.stdout.decode("utf-8",errors="replace")
         result=json.loads(report.read_text(encoding="utf-8"))["backtest"]
         assert result["all_requested_models_ok"], result["errors"]
         assert len(result["models"]) == (10 if args.models=="all" else 9)
@@ -31,7 +40,7 @@ def main():
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0))
             port=sock.getsockname()[1]
-        proc=subprocess.Popen([str(exe),"--demo","--no-browser","--port",str(port)],cwd=temp)
+        proc=subprocess.Popen([str(exe),"--demo","--no-browser","--port",str(port)],cwd=temp,env=env)
         try:
             base=f"http://127.0.0.1:{port}"
             for _ in range(120):

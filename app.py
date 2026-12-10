@@ -162,7 +162,21 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e: return self.reply({'error':str(e)},status=400)
 
 
+def configure_console():
+    """Keep Polish diagnostics safe in legacy Windows consoles and redirected pipes."""
+    for stream in (sys.stdout,sys.stderr):
+        if stream is None or not hasattr(stream,'reconfigure'):
+            continue
+        if stream.isatty():
+            # Keep the actual console code page, escaping only unsupported glyphs.
+            stream.reconfigure(errors='backslashreplace')
+        else:
+            # Pipes/files have no terminal code page; emit deterministic UTF-8.
+            stream.reconfigure(encoding='utf-8',errors='backslashreplace')
+
+
 def main():
+    configure_console()
     p=argparse.ArgumentParser(description='Lotto AI Analyzer – lokalne laboratorium statystyczne')
     p.add_argument('--port',type=int,default=8765)
     p.add_argument('--no-browser',action='store_true')
