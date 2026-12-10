@@ -1,0 +1,27 @@
+# Local Python environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+# Local data and exports
+data/*
+!data/.gitkeep
+exports/
+reports/
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+opencode.json
+opencode.jsonc
+opencode.json.bak
+.opencode/
+*.log
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
