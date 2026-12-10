@@ -23,3 +23,7 @@ Badamy hipotezę o odchyleniach od uczciwego losowania, a nie obiecujemy wygrane
 - [x] Pipeline budowania dwóch wariantów Windows x64 portable i test zamrożonego EXE.
 - [ ] Potwierdzenie przebiegów portable oraz pobrania artefaktów.
 - [ ] Wynik analizy rzeczywistego archiwum i niezależna weryfikacja źródła.
+
+## 1.2 — stabilność modeli
+- [x] Multi-Seed Benchmark: 5/10/20/50 ziaren, statystyki opisowe, jawna lista błędów i osobny raport.
+- [ ] Potwierdzenie CI, obu pakietów portable oraz testu nowego endpointu w zamrożonym EXE.

@@ -16,3 +16,6 @@ W początkowym imporcie są śledzone pliki opencode.json, kopia oraz __pycache_
 
 ## Aktualizacja — archiwum offline
 CI i oba buildy portable z poprawką kodowania zakończyły się sukcesem (przebieg 48506268649). Użytkownik zgłosił lokalny WinError 10054 podczas pobierania z MBNet. Dodano zadanie przygotowania publicznego archiwum, osobny artefakt CSV i dołączanie kopii do paczek portable; smoke test sprawdza uruchomienie z tą bazą. Nie publikujemy danych lokalnych użytkownika. Przyczyna zerwania połączenia nie jest ustalona; bezpośrednia aktualizacja nadal zależy od sieci i MBNet. Nowe przebiegi wymagają potwierdzenia.
+
+## Wersja 1.2.0 — Multi-Seed
+Przebiegi wersji z archiwum offline (48522261265 i 48522261266) zakończyły się sukcesem. Dodano powtarzalną analizę wrażliwości na ziarno w UI i CLI, statystyki opisowe, osobny raport oraz testy regresji i smoke test endpointu portable. Nie zmieniano modelu zerowego ani dotychczasowych oczekiwań testów. Wyniki CI i budowania 1.2 wymagają potwierdzenia. Wielokrotne użycie tego samego okresu nie jest niezależnym potwierdzeniem przewagi.

@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let token='',stat=null,result=null,state=null,active='stats',dataKey='',resultLoaded=false;
+let token='',stat=null,result=null,state=null,active='stats',dataKey='',resultLoaded=false,benchmark=null,benchmarkRevision=-1;
 const fmt=(x,n=2)=>x==null?'–':Number(x).toLocaleString('pl-PL',{maximumFractionDigits:n,minimumFractionDigits:n});
 const int=x=>x==null?'–':Number(x).toLocaleString('pl-PL');
 const pvalue=x=>x==null?'–':x<.0001?x.toExponential(2):fmt(x,4);
@@ -44,14 +44,40 @@ function renderResult(){let r=result;if(!r){$('verdict').hidden=true;$('next').h
  chart('hitChart',[0,1,2,3,4,5,6],[{name:'Wynik testu',values:selected.test.hist},{name:'Oczekiwanie losowe',values:selected.test.expected_hist}],{title:'Rozkład liczby trafień od 0 do 6'});
  $('next').hidden=false;$('balls').replaceChildren(...selected.next.map(n=>el('span',n,'ball')));$('pickNote').textContent=(demo?'Wynik z danych sztucznych. ':'')+'Zestaw najwyżej oceniony przez '+r.selected+'. '+(r.signal&&!demo?'Sygnał wstępny, bez potwierdzonej szansy wyższej od 1/13 983 816.':'Nie ma podstaw do traktowania go jako bardziej prawdopodobnego od innych kombinacji.');$('modelErrors').textContent=r.errors.join(' | ');
 }
+function renderBenchmark(){
+ const b=benchmark;
+ $('benchmarkResults').hidden=!b;$('exportBenchmark').hidden=!b;
+ if(!b){rows('benchmarkRows',[]);metrics('benchmarkMeta',[]);$('benchmarkChart').replaceChildren();$('benchmarkErrors').hidden=true;return;}
+ const demo=b.data_audit.source?.kind==='demo';
+ $('benchmarkNotice').textContent=(demo?'DEMO – dane syntetyczne. ':'')+
+  (b.all_requested_models_ok?'Wszystkie wybrane modele ukończyły benchmark.':'Benchmark niepełny: część modeli zwróciła błędy. Nie porównuj ich bez sprawdzenia liczby ukończonych prób.')+
+  ' Stabilność na tych samych danych nie potwierdza przewagi predykcyjnej.';
+ metrics('benchmarkMeta',[['Ziarna',b.seed_count],['Walidacja',b.validation_range.join(' / ')],['Test',b.test_range.join(' / ')],['Czas łączny [s]',fmt(b.elapsed_seconds,1)]]);
+ rows('benchmarkRows',b.models.map(m=>[m.name,m.successful_seeds+'/'+b.seed_count,fmt(m.validation.mean,4),fmt(m.test.mean,4),fmt(m.test.min,4),fmt(m.test.max,4),fmt(m.test.std,4),m.above_reference_fraction==null?'–':m.above_reference_count+'/'+m.successful_seeds+' ('+fmt(m.above_reference_fraction*100,0)+'%)',int(m.selected_on_validation_count),fmt(m.mean_elapsed_seconds,2)]));
+ const complete=b.models.filter(m=>m.successful_seeds===b.seed_count);
+ const labels=complete.map(m=>({'Bayes (cała historia)':'Bayes','Częstość 50':'Cz.50','Częstość 200':'Cz.200','Trend 50/200':'Trend','Przejścia':'Przej.','Odstępy':'Odst.','Random Forest':'RF','XGBoost':'XGB'})[m.name]||m.name);
+ chart('benchmarkChart',labels,[{name:'Walidacja: średnia',values:complete.map(m=>m.validation.mean)},{name:'Test: średnia',values:complete.map(m=>m.test.mean)}],{ref:b.reference_mean,decimals:2,title:'Średnia trafień w kompletnych seriach Multi-Seed'});
+ const messages=b.errors.map(e=>'Seed '+e.seed+': '+e.messages.join('; ')).join(' | ');
+ $('benchmarkErrors').textContent=messages;$('benchmarkErrors').hidden=!messages;
+}
+function previewSeeds(){
+ const seed=Number($('seed').value),count=Number($('seedCount').value);
+ const valid=$('seed').value!==''&&Number.isInteger(seed)&&seed>=0&&seed<=2147483647;
+ if(!valid){$('seedPreview').textContent='Nieprawidłowe ziarno początkowe.';return;}
+ const plan=Array.from({length:count},(_,i)=>(seed+i)%2147483648);
+ $('seedPreview').textContent='Ziarna: '+plan.join(', ')+'. Czas obliczeń może wzrosnąć około '+count+' razy; zacznij od 5.';
+}
 async function refresh(){try{
  let old=state;state=await api('/api/state');token=state.token;$('status').textContent=state.status;$('status').setAttribute('aria-busy',String(state.busy));if(state.error)err(state.error);
  let m=state.meta,key=m.sha256+'|'+state.source?.kind;metrics('metadata',[['Liczba losowań',int(m.count)],['Pierwsza data',m.first||'–'],['Ostatnia data',m.last||'–'],['Ostatni wynik',m.last_numbers?.join(' · ')||'–']]);
  let desc=state.source?.label||'Brak danych. Pobierz archiwum lub importuj plik.';if(m.count&&(m.first_id!==1||m.first!=='1957-01-27'||m.missing_ids))desc+=' | Niepełny zakres archiwum Lotto lub dane demonstracyjne.';$('source').textContent=desc+(m.count?' | Braki numeracji: '+int(m.missing_ids):'');
- ['download','import','demo','run','updateRun'].forEach(id=>$(id).disabled=state.busy||(id==='run'&&m.count<340));
- if(key!==dataKey){dataKey=key;stat=state.has_stats?await api('/api/stats'):null;result=null;resultLoaded=false;if(active==='stats')renderStats();else if(active==='models')renderResult();}
+ ['download','import','demo','run','updateRun','runBenchmark'].forEach(id=>$(id).disabled=state.busy||(['run','runBenchmark'].includes(id)&&m.count<340));
+ $('benchmarkProgress').textContent=state.busy&&state.status.startsWith('Multi-Seed')?state.status:'';
+ if(key!==dataKey){dataKey=key;stat=state.has_stats?await api('/api/stats'):null;result=null;resultLoaded=false;benchmark=null;benchmarkRevision=-1;if(active==='stats')renderStats();else if(active==='models'){renderResult();renderBenchmark();}}
  if(state.has_result&&(!resultLoaded||old?.busy&&!state.busy)){result=await api('/api/result');resultLoaded=true;if(active==='models')renderResult();}
  else if(!state.has_result&&resultLoaded){result=null;resultLoaded=false;if(active==='models')renderResult();}
+ if(state.has_benchmark&&benchmarkRevision!==state.benchmark_revision){benchmark=await api('/api/benchmark');benchmarkRevision=state.benchmark_revision;if(active==='models')renderBenchmark();}
+ else if(!state.has_benchmark&&benchmark){benchmark=null;benchmarkRevision=-1;if(active==='models')renderBenchmark();}
  }catch(e){err('Błąd połączenia lokalnego: '+e.message);}}
 $('download').addEventListener('click',()=>post('/api/download'));
 $('import').addEventListener('click',()=>$('file').click());$('file').addEventListener('change',()=>{let file=$('file').files[0];if(file)post('/api/import',file);$('file').value='';});
@@ -59,7 +85,9 @@ $('demo').addEventListener('click',()=>post('/api/demo'));
 function analysisSettings(){return JSON.stringify({validation:Number($('validation').value),holdout:Number($('holdout').value),seed:Number($('seed').value),models:[...document.querySelectorAll('.model:checked')].map(e=>e.value)});}
 $('run').addEventListener('click',()=>post('/api/backtest',analysisSettings()));
 $('updateRun').addEventListener('click',()=>post('/api/update-and-test',analysisSettings()));
+$('runBenchmark').addEventListener('click',()=>post('/api/multi-seed',JSON.stringify({...JSON.parse(analysisSettings()),count:Number($('seedCount').value)})));
+$('seed').addEventListener('input',previewSeeds);$('seedCount').addEventListener('change',previewSeeds);previewSeeds();
 $('window').addEventListener('change',renderStats);$('annualNumber').replaceChildren(...Array.from({length:49},(_,i)=>el('option',i+1)));$('annualNumber').addEventListener('change',renderAnnual);
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==active);if(active==='stats')renderStats();if(active==='models')renderResult();}));
-window.addEventListener('resize',()=>{if(active==='stats')renderStats();if(active==='models')renderResult();});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==active);if(active==='stats')renderStats();if(active==='models'){renderResult();renderBenchmark();}}));
+window.addEventListener('resize',()=>{if(active==='stats')renderStats();if(active==='models'){renderResult();renderBenchmark();}});
 (async()=>{await refresh();setInterval(refresh,1400);})();

@@ -9,3 +9,5 @@
 - Przed zmianą funkcji uzasadnij zakres; po zmianach uruchom testy regresji i uzupełnij dokumentację. Nie usuwaj istniejących danych użytkownika.
 
 - Od wersji 1.1 research.py rozszerza wyniki o audyt, czas i korektę Holm. Utrzymuj istniejącą metodologię i oznaczenia DEMO. Przy zmianach wykonaj również testy w tests/test_research.py i test portable, jeśli pracujesz na Windows.
+
+- Multi-Seed musi zachować identyczne dane i okna czasowe we wszystkich próbach. Raportuj nieudane próby i mianowniki. Nie wybieraj najlepszego ziarna na podstawie testu, nie łącz wartości p ani nie traktuj wielokrotnie użytych losowań jako niezależnych obserwacji. Zachowuj oddzielny raport i sprawdzaj testy test_benchmark.py.

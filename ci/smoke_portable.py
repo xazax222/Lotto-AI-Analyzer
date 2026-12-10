@@ -67,7 +67,7 @@ def main():
                 assert state["has_stats"]
             else:
                 assert state["source"]["kind"]=="demo"
-            for path,marker in [("/","Lotto AI Analyzer"),("/ui.js","updateRun"),("/style.css","--")]:
+            for path,marker in [("/","Lotto AI Analyzer"),("/ui.js","runBenchmark"),("/style.css","--")]:
                 with urllib.request.urlopen(base+path,timeout=10) as r:
                     assert r.status==200
                     assert marker in r.read().decode("utf-8")
@@ -77,6 +77,43 @@ def main():
             except urllib.error.HTTPError as e:
                 assert e.code==403
             else: raise AssertionError("POST without local token accepted")
+
+            # Run the new feature through the actual frozen HTTP server, on DEMO
+            # only. Do not publish a real-data report or mutate the bundled archive.
+            def get(path):
+                with urllib.request.urlopen(base+path,timeout=10) as r:
+                    return json.load(r)
+            def post(path,payload):
+                req=urllib.request.Request(base+path,data=json.dumps(payload).encode(),
+                                            headers={"X-Local-Token":state["token"]},method="POST")
+                with urllib.request.urlopen(req,timeout=10) as r:
+                    assert r.status==202
+            def wait_job():
+                until=time.monotonic()+180
+                while time.monotonic()<until:
+                    now=get("/api/state")
+                    if not now["busy"]:
+                        assert now["error"] is None,now["error"]
+                        return now
+                    time.sleep(.25)
+                raise RuntimeError("Analysis job timed out")
+            post("/api/demo",{})
+            assert wait_job()["source"]["kind"]=="demo"
+            settings={"holdout":50,"validation":50,"seed":41,"models":[]}
+            post("/api/backtest",settings)
+            assert wait_job()["has_result"]
+            single=get("/api/result")
+            post("/api/multi-seed",{**settings,"count":5})
+            done=wait_job()
+            assert done["has_benchmark"] and done["has_result"]
+            benchmark=get("/api/benchmark")
+            assert benchmark["seeds"]==[41,42,43,44,45]
+            assert benchmark["all_requested_models_ok"]
+            assert len(benchmark["models"])==7
+            assert benchmark["data_audit"]["source"]["kind"]=="demo"
+            assert get("/api/result")==single
+            assert get("/api/export/benchmark.json")["benchmark"]==benchmark
+            assert not (exe.parent/"data"/"last-benchmark.json").exists()
         finally:
             proc.terminate()
             proc.wait(timeout=20)

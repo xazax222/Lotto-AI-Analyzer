@@ -17,7 +17,7 @@ DATA.mkdir(exist_ok=True)
 DB=DATA/'lotto.csv'; META=DATA/'source.json'
 TOKEN=secrets.token_urlsafe(24)
 LOCK=threading.RLock()
-STATE={'busy':False,'status':'Gotowy','error':None,'rows':[],'source':None,'stats':None,'result':None}
+STATE={'busy':False,'status':'Gotowy','error':None,'rows':[],'source':None,'stats':None,'result':None,'benchmark':None,'benchmark_revision':0}
 
 
 def synthetic(n=7441, seed=123, biased=False):
@@ -35,7 +35,7 @@ def install_data(rows, source, persist=True):
     stats=core.statistics(rows)
     if persist: save_data(rows,source)
     with LOCK:
-        STATE.update(rows=rows,source=source,stats=stats,result=None)
+        STATE.update(rows=rows,source=source,stats=stats,result=None,benchmark=None)
 
 
 def load_saved():
@@ -70,7 +70,7 @@ def start_job(fn):
 
 def state_view():
     with LOCK:
-        return {'busy':STATE['busy'],'status':STATE['status'],'error':STATE['error'],'meta':core.metadata(STATE['rows']),'source':STATE['source'],'has_stats':STATE['stats'] is not None,'has_result':STATE['result'] is not None}
+        return {'busy':STATE['busy'],'status':STATE['status'],'error':STATE['error'],'meta':core.metadata(STATE['rows']),'source':STATE['source'],'has_stats':STATE['stats'] is not None,'has_result':STATE['result'] is not None,'has_benchmark':STATE['benchmark'] is not None,'benchmark_revision':STATE['benchmark_revision']}
 
 
 def download_job():
@@ -100,6 +100,17 @@ def analysis_job(holdout,validation,seed,models):
     with LOCK: STATE['result']=result
 
 
+def benchmark_job(holdout,validation,seed,count,models):
+    with LOCK:
+        rows=list(STATE['rows']); source=STATE['source']
+    result=research.multi_seed(rows,source,holdout,validation,seed,count,models,update_status)
+    if source and source.get('kind')!='demo':
+        research.write_benchmark(DATA/'last-benchmark.json',result)
+    with LOCK:
+        STATE['benchmark']=result
+        STATE['benchmark_revision']+=1
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt,*args): pass
     def reply(self,data,content_type='application/json; charset=utf-8',status=200,filename=None):
@@ -125,6 +136,14 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK: return self.reply(STATE['stats'])
         if path=='/api/result':
             with LOCK: return self.reply(STATE['result'])
+        if path=='/api/benchmark':
+            with LOCK: return self.reply(STATE['benchmark'])
+        if path=='/api/export/benchmark.json':
+            with LOCK:
+                if STATE['benchmark'] is None:
+                    return self.reply({'error':'Brak zakończonego benchmarku.'},status=404)
+                raw=json.dumps({'benchmark':STATE['benchmark']},ensure_ascii=False,indent=2,allow_nan=False).encode('utf-8')
+            return self.reply(raw,'application/json; charset=utf-8',filename='lotto-benchmark.json')
         if path=='/api/export/lotto.csv':
             with LOCK: raw=core.canonical(STATE['rows']).encode('utf-8-sig')
             return self.reply(raw,'text/csv; charset=utf-8',filename='lotto.csv')
@@ -150,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
                 def demo():
                     update_status('Generowanie danych syntetycznych...'); install_data(synthetic(),{'kind':'demo','label':'DEMO – dane syntetyczne, nie wyniki Lotto'},False)
                 start_job(demo)
-            elif path in ('/api/backtest','/api/update-and-test'):
+            elif path in ('/api/backtest','/api/update-and-test','/api/multi-seed'):
                 args=json.loads(raw); holdout=int(args.get('holdout',500)); validation=int(args.get('validation',500)); seed=int(args.get('seed',41))
                 if not 20<=holdout<=3000 or not 20<=validation<=3000: raise ValueError('Zakres obu bloków: 20–3000 losowań.')
                 if not 0<=seed<=2**31-1: raise ValueError('Nieprawidłowe ziarno.')
@@ -164,7 +183,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     with LOCK:
                         if len(STATE['rows'])<300+holdout+validation: raise ValueError('Za mało danych dla wybranych bloków.')
-                    start_job(lambda:analysis_job(holdout,validation,seed,models))
+                    if path=='/api/multi-seed':
+                        count=args.get('count',5)
+                        research.seed_plan(seed,count)
+                        start_job(lambda:benchmark_job(holdout,validation,seed,count,models))
+                    else:
+                        start_job(lambda:analysis_job(holdout,validation,seed,models))
             else: return self.reply({'error':'Nieznana ścieżka.'},status=404)
             return self.reply({'ok':True},status=202)
         except Exception as e: return self.reply({'error':str(e)},status=400)
@@ -196,6 +220,7 @@ def main():
     p.add_argument('--validation',type=int,default=500)
     p.add_argument('--holdout',type=int,default=500)
     p.add_argument('--seed',type=int,default=41)
+    p.add_argument('--seed-count',type=int,choices=[1,*research.SEED_COUNTS],default=1,help='Multi-Seed: 5, 10, 20 lub 50 powtórzeń')
     p.add_argument('--models',choices=['base','ml','all'],default='base',help='base: statystyka; ml: RF/XGB; all: RF/XGB/LSTM')
     p.add_argument('--strict-models',action='store_true',help='Zakończ błędem, jeśli nie wykonano wszystkich wybranych modeli')
     p.add_argument('--version',action='version',version=research.VERSION)
@@ -216,16 +241,22 @@ def main():
             rows=synthetic(500)
             source={'kind':'demo','label':'DEMO – dane syntetyczne'}
         models={'base':[], 'ml':core.ML[:2], 'all':core.ML}[args.models]
-        result=research.analyze(rows,source,args.holdout,args.validation,args.seed,models,
-                                lambda msg:print(msg,flush=True))
-        target=args.report or DATA/('demo-report.json' if args.demo else 'last-report.json')
-        research.write_report(target,result,core.statistics(rows))
+        if args.seed_count==1:
+            result=research.analyze(rows,source,args.holdout,args.validation,args.seed,models,
+                                    lambda msg:print(msg,flush=True))
+            target=args.report or DATA/('demo-report.json' if args.demo else 'last-report.json')
+            research.write_report(target,result,core.statistics(rows))
+        else:
+            result=research.multi_seed(rows,source,args.holdout,args.validation,args.seed,args.seed_count,models,
+                                       lambda msg:print(msg,flush=True))
+            target=args.report or DATA/('demo-benchmark.json' if args.demo else 'last-benchmark.json')
+            research.write_benchmark(target,result)
         print(f'Raport: {target} | modeli: {len(result["models"])}',flush=True)
         if args.strict_models and not result['all_requested_models_ok']:
-            print('; '.join(result['errors']),file=sys.stderr)
+            print(json.dumps(result['errors'],ensure_ascii=False),file=sys.stderr)
             return 2
         return 0
-    if args.download or args.archive_file or args.report or args.strict_models:
+    if args.download or args.archive_file or args.report or args.strict_models or args.seed_count!=1:
         p.error('Opcje analizy wymagają --research')
     load_saved()
     if args.demo: install_data(synthetic(),{'kind':'demo','label':'DEMO – dane syntetyczne'},False)

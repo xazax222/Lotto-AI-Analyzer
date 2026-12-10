@@ -70,7 +70,7 @@ jobs:
       - name: Upload tested portable folder
         uses: actions/upload-artifact@v4
         with:
-          name: Lotto-AI-Analyzer-1.1-Windows-x64-${{ matrix.variant }}-${{ github.run_number }}
+          name: Lotto-AI-Analyzer-1.2-Windows-x64-${{ matrix.variant }}-${{ github.run_number }}
           path: dist/${{ matrix.variant }}/LottoAIAnalyzer/
           if-no-files-found: error
           retention-days: 30

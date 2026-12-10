@@ -1,4 +1,4 @@
-# Lotto AI Analyzer 1.1
+# Lotto AI Analyzer 1.2
 
 Lokalne laboratorium statystyczne Lotto / dawnego Dużego Lotka (6 z 49). Program nie zawiera funkcji zawierania zakładów, nie korzysta z płatnych API ani nie wymaga Ollamy. Modele obliczane są na CPU. Wersja podstawowa używa NumPy i SciPy; dodatkowe modele ML są opcjonalne.
 
@@ -110,3 +110,31 @@ W wersji portable zastąp python app.py przez .\LottoAIAnalyzer.exe. Dla ręczne
 ## Kopia publicznego archiwum do pracy offline
 
 Workflow Windows Portable najpierw pobiera i waliduje publiczną bazę MBNet (CC0) na runnerze Ubuntu. Publikuje osobny artefakt **Lotto-public-archive** z plikami lotto.csv, source.json oraz ARCHIVE-INFO.txt. Możesz pobrać go nawet przed zakończeniem budowania EXE i zaimportować lotto.csv w dotychczasowej aplikacji. Gotowe paczki GitHub portable zawierają tę samą bazę w katalogu data; test uruchomienia sprawdza jej automatyczne wczytanie bez pobierania. Data ostatniego losowania i SHA-256 są jawne. Nie oznacza to niezależnego potwierdzenia wyników przez Totalizator. Jeżeli MBNet jest niedostępny, aktualizacja może nadal nie działać; istniejąca lokalna baza nie jest usuwana. Nie wyłączaj zabezpieczeń sieciowych ani weryfikacji TLS. Lokalna kompilacja bez GitHub Actions nadal może nie zawierać archiwum.
+
+
+## Multi-Seed Benchmark (1.2)
+
+W zakładce **Modele i testy** ustaw walidację, test, ziarno początkowe i modele.
+Następnie wybierz **5, 10, 20 lub 50** ziaren i kliknij Uruchom Multi-Seed.
+Ziarna są ustalone z góry: dla 41 i 5 prób to 41–45; większa liczba prób zachowuje
+ten sam początek sekwencji. Podział danych, modele i pozostałe parametry są stałe.
+Każdy przebieg trenuje modele zgodnie z dotychczasowym protokołem.
+Wszystkie próby wykonują się sekwencyjnie; rozpocznij od 5, szczególnie z LSTM.
+Tabela pokazuje średnią walidacji i testu, minimum/maksimum i populacyjne odchylenie
+standardowe średniej testowej między ziarnami, liczbę przekroczeń 36/49, liczbę
+wyborów modelu na walidacji, liczbę poprawnie wykonanych prób i średni czas modelu.
+Nie ma automatycznego wyboru najlepszego ziarna. Brak wyniku modelu nie jest zerem.
+Powtórzenia wykorzystują te same losowania, więc nie są niezależnymi testami i
+nie zwiększają liczby niezależnych obserwacji. Nie agregujemy wartości p ani trafień
+w jeden test istotności. Benchmark to opisowa analiza wrażliwości, nie dowód przewagi.
+
+Eksport JSON zawiera osobny audyt wszystkich ziaren. Raport danych rzeczywistych
+zapisuje się w data/last-benchmark.json; DEMO go nie nadpisuje. Wynik zwykłego
+testu pozostaje dostępny niezależnie. Po zmianie bazy wyniki w interfejsie są
+czyszczone. Raporty zapisane na dysku pozostają dostępne do samodzielnego odczytu.
+
+CLI z istniejącą bazą portable (przykład; pełna wersja):
+    .\LottoAIAnalyzer.exe --research --archive-file data/lotto.csv --models all --validation 2000 --holdout 1000 --seed 41 --seed-count 5 --strict-models
+
+Podaj --report, jeśli chcesz zapisać osobną kopię. W standardowym pakiecie wybierz
+--models ml, jeśli potrzebujesz RF i XGBoost bez LSTM.
